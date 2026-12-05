@@ -8,41 +8,40 @@
     <link rel="icon" type="image/png" href="Loca-logo.png">
     <link rel="stylesheet" href="style.css">
 </head>
-<div class="settings-overlay" id="settingsPopup">
-    <div class="settings-modal">
-        <button class="close-settings" onclick="closeSettings()">×</button>
 
-        <h2>Settings</h2>
-        <p>Customise your LOCA experience.</p>
-
-        <label for="settingsName">Your name</label>
-        <input id="settingsName" type="text" placeholder="Enter your name">
-
-        <button class="save-settings" onclick="saveSettings()">Save changes</button>
-    </div>
-</div>
 <body>
 
-<div class="app">
+<!-- SETTINGS POPUP -->
+<div class="settings-overlay" id="settingsPopup">
+    <div class="settings-modal">
+        <button type="button" class="close-settings" onclick="closeSettings()" aria-label="Close settings">×</button>
+        <h2>Settings</h2>
+        <p>Customise your LOCA experience.</p>
+        <label for="settingsName">Your name</label>
+        <input id="settingsName" type="text" placeholder="Enter your name">
+        <button type="button" class="save-settings" onclick="saveSettings()">Save changes</button>
+    </div>
+</div>
+
+<!-- MAIN APP -->
+<div class="app" style="display: none;">
 
     <aside class="sidebar">
-
         <div class="brand">
             <img src="Loca-logo.png" alt="LOCA">
             <span>LOCA</span>
         </div>
 
-        <button class="new-chat" onclick="newChat()">＋ New chat</button>
+        <button type="button" class="new-chat" onclick="newChat()">＋ New chat</button>
 
-        <!-- WORKSPACE TABS -->
         <div class="history-title">TABS</div>
 
-        <button class="nav-button" onclick="showFeature('Library')">▤ Library</button>
-        <button class="nav-button" onclick="showFeature('Projects')">▣ Projects</button>
-        <button class="nav-button" onclick="showFeature('Writing')">✎ Writing</button>
-        <button class="nav-button" onclick="showFeature('Coding')">⌘ Coding</button>
-        <button class="nav-button" onclick="showFeature('Study')">◉ Study</button>
-        <button class="nav-button" onclick="showFeature('History')">◷ History</button>
+        <button type="button" class="nav-button" onclick="showFeature('Library')">▤ Library</button>
+        <button type="button" class="nav-button" onclick="showFeature('Projects')">▣ Projects</button>
+        <button type="button" class="nav-button" onclick="showFeature('Writing')">✎ Writing</button>
+        <button type="button" class="nav-button" onclick="showFeature('Coding')">⌘ Coding</button>
+        <button type="button" class="nav-button" onclick="showFeature('Study')">◉ Study</button>
+        <button type="button" class="nav-button" onclick="showFeature('History')">◷ History</button>
 
         <div class="side-label">YOUR CHATS</div>
         <div id="history" class="history"></div>
@@ -53,9 +52,8 @@
                 <strong id="profileName">Your account</strong>
                 <small>LOCA AI</small>
             </div>
-        <button class="settings-btn" onclick="openSettings()">⚙</button>
+            <button type="button" class="settings-btn" onclick="openSettings()" aria-label="Open settings">⚙</button>
         </div>
-
     </aside>
 
     <main class="main">
@@ -63,13 +61,14 @@
         <header class="topbar">
             <span>LOCA AI</span>
             <span class="status"><i></i> Online</span>
+
             <div class="model-selector">
-        <select id="modelSelect" onchange="changeModel()">
-        <option value="LOCA Fast">LOCA Fast</option>
-        <option value="LOCA Smart" selected>LOCA Smart</option>
-        <option value="LOCA Pro">LOCA Pro</option>
-        </select>
-    </div>
+                <select id="modelSelect" onchange="changeModel()" aria-label="Choose LOCA model">
+                    <option value="LOCA Fast">LOCA Fast</option>
+                    <option value="LOCA Smart" selected>LOCA Smart</option>
+                    <option value="LOCA Pro">LOCA Pro</option>
+                </select>
+            </div>
         </header>
 
         <section class="chat-area" id="chatArea">
@@ -80,33 +79,189 @@
                 <p>What can I help you with today?</p>
 
                 <div class="suggestions">
-                    <button onclick="suggest('Help me with a project')">✧ Start a project</button>
-                    <button onclick="suggest('Explain something interesting')">◈ Learn something</button>
-                    <button onclick="suggest('Give me creative ideas')">✦ Get creative ideas</button>
+                    <button type="button" onclick="suggest('Help me with a project')">✧ Start a project</button>
+                    <button type="button" onclick="suggest('Explain something interesting')">◈ Learn something</button>
+                    <button type="button" onclick="suggest('Give me creative ideas')">✦ Get creative ideas</button>
                 </div>
             </div>
 
-            <div class="messages" id="messages"></div>
+            <div class="messages" id="messages" aria-live="polite"></div>
+
+            <div class="welcome" id="featurePanel" style="display: none;">
+                <div class="welcome-icon">✦</div>
+                <h1 id="featureTitle">LOCA Workspace</h1>
+                <p id="featureDescription">Choose a workspace tab to get started.</p>
+                <button type="button" class="new-chat" onclick="backToChat()">Back to chat</button>
+            </div>
 
         </section>
 
         <div class="composer-area">
             <form class="composer" id="chatForm">
-                <button type="button" class="attach" title="Attach a file">＋</button>
-                <input id="messageInput" type="text"
-                    placeholder="Message LOCA..." autocomplete="off">
-                <button type="submit" class="send">↑</button>
+
+                <div class="attach-container">
+                    <button type="button" class="attach" onclick="toggleUploadMenu()" aria-label="Add an attachment">＋</button>
+                    <div class="upload-menu" id="uploadMenu">
+                        <button type="button" onclick="uploadImage()">🖼️ Upload image</button>
+                        <button type="button" onclick="uploadDocument()">📄 Upload document</button>
+                    </div>
+                </div>
+
+                <input type="file" id="imageInput" accept="image/*" hidden>
+                <input type="file" id="documentInput" accept=".pdf,.txt,.doc,.docx,.csv" hidden>
+
+                <input id="messageInput" type="text" placeholder="Message LOCA..." autocomplete="off" aria-label="Message LOCA">
+
+                <button type="button" id="micButton" class="mic-button" onclick="toggleDictation()" title="Open LOCA Voice Mode" aria-label="Open voice mode">
+                    <span class="mic-icon">●</span>
+                </button>
+
+                <button type="submit" class="send" aria-label="Send message">↑</button>
             </form>
 
             <p class="disclaimer">LOCA AI can make mistakes. Check important information.</p>
         </div>
 
     </main>
-
 </div>
 
+<!-- VOICE MODE -->
+<div class="voice-overlay" id="voiceOverlay" style="display: none;">
+    <div class="voice-content">
+        <div class="voice-orb">
+            <div class="voice-orb-shine"></div>
+        </div>
 
+        <h1>Let's talk! What's on your mind?</h1>
 
+        <div class="voice-suggestions">
+            <button type="button" onclick="voiceSuggestion('Help me come up with some ideas')">"Help me come up with some ideas"</button>
+            <button type="button" onclick="voiceSuggestion('Help me think through a problem')">"Help me think through a problem"</button>
+            <button type="button" onclick="voiceSuggestion('Tell me something interesting')">"Tell me something interesting"</button>
+        </div>
+
+        <p id="voiceStatus">Speak naturally. I'm listening.</p>
+        <p id="voiceTranscript" aria-live="polite"></p>
+
+        <div class="voice-controls">
+            <button type="button" class="voice-control-mic" onclick="toggleDictation()" title="Microphone" aria-label="Start or stop voice listening">🎙</button>
+            <span class="voice-dropdown" aria-hidden="true">⌄</span>
+            <button type="button" class="voice-control-close" onclick="closeVoiceMode()" title="Close voice mode" aria-label="Close voice mode">×</button>
+        </div>
+    </div>
+</div>
+
+<!-- LOGIN SCREEN -->
+<section class="login-screen" id="loginScreen">
+    <div class="login-card">
+
+        <h1 class="login-logo">LOCA<span>.</span></h1>
+        <p class="login-subtitle">Your personal AI assistant</p>
+
+        <form id="loginForm">
+            <h2>Welcome back</h2>
+            <p>Sign in to continue to LOCA</p>
+
+            <input type="email" id="loginEmail" placeholder="Email address" autocomplete="email" required>
+            <input type="password" id="loginPassword" placeholder="Password" autocomplete="current-password" required>
+
+            <button type="submit" id="loginButton">Sign In</button>
+
+            <p class="login-switch">
+                Don't have an account?
+                <a href="#" id="showSignup">Create one</a>
+            </p>
+        </form>
+
+        <form id="signupForm" hidden>
+            <h2>Create your account</h2>
+            <p>Join LOCA AI today</p>
+
+            <input type="text" id="signupName" placeholder="Your name" autocomplete="name" required>
+            <input type="email" id="signupEmail" placeholder="Email address" autocomplete="email" required>
+            <input type="password" id="signupPassword" placeholder="Create a password" autocomplete="new-password" minlength="8" required>
+
+            <button type="submit" id="signupButton">Create Account</button>
+
+            <p class="login-switch">
+                Already have an account?
+                <a href="#" id="showLogin">Sign in</a>
+            </p>
+        </form>
+
+        <p id="authMessage" class="auth-message"></p>
+    </div>
+</section>
+
+<!-- WORKSPACE FALLBACKS -->
+<script>
+    if (typeof window.showFeature !== "function") {
+        window.showFeature = function(feature) {
+            const welcome = document.getElementById("welcome");
+            const messages = document.getElementById("messages");
+            const panel = document.getElementById("featurePanel");
+
+            if (!welcome || !messages || !panel) return;
+
+            welcome.style.display = "none";
+            messages.style.display = "none";
+            panel.style.display = "block";
+
+            document.getElementById("featureTitle").textContent = feature;
+            document.getElementById("featureDescription").textContent =
+                feature + " is part of your LOCA AI workspace.";
+        };
+    }
+
+    if (typeof window.backToChat !== "function") {
+        window.backToChat = function() {
+            const welcome = document.getElementById("welcome");
+            const messages = document.getElementById("messages");
+            const panel = document.getElementById("featurePanel");
+
+            if (!welcome || !messages || !panel) return;
+
+            panel.style.display = "none";
+            messages.style.display = "";
+            welcome.style.display = messages.children.length === 0 ? "" : "none";
+        };
+    }
+
+    function voiceSuggestion(text) {
+        const input = document.getElementById("messageInput");
+
+        if (input) {
+            input.value = text;
+            closeVoiceMode();
+            sendMessage(text);
+        }
+    }
+</script>
+
+<!-- FIREBASE SDKs -->
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+
+<!-- FIREBASE CONFIGURATION -->
+<script>
+    const firebaseConfig = {
+        apiKey: "AIzaSyBgU8S1qALrcsUnFNKOb2xNNWsbYCUzbmU",
+        authDomain: "loca-ai-b17bf.firebaseapp.com",
+        projectId: "loca-ai-b17bf",
+        storageBucket: "loca-ai-b17bf.firebasestorage.app",
+        messagingSenderId: "101994089127",
+        appId: "1:101994089127:web:8051b8bf9ec042a6082982"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+</script>
+
+<!-- LOAD JAVASCRIPT ONCE -->
 <script src="script.js"></script>
+
 </body>
 </html>
