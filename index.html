@@ -1,0 +1,112 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LOCA AI</title>
+    <link rel="icon" type="image/png" href="Loca-logo.png">
+    <link rel="stylesheet" href="style.css">
+</head>
+<div class="settings-overlay" id="settingsPopup">
+    <div class="settings-modal">
+        <button class="close-settings" onclick="closeSettings()">×</button>
+
+        <h2>Settings</h2>
+        <p>Customise your LOCA experience.</p>
+
+        <label for="settingsName">Your name</label>
+        <input id="settingsName" type="text" placeholder="Enter your name">
+
+        <button class="save-settings" onclick="saveSettings()">Save changes</button>
+    </div>
+</div>
+<body>
+
+<div class="app">
+
+    <aside class="sidebar">
+
+        <div class="brand">
+            <img src="Loca-logo.png" alt="LOCA">
+            <span>LOCA</span>
+        </div>
+
+        <button class="new-chat" onclick="newChat()">＋ New chat</button>
+
+        <!-- WORKSPACE TABS -->
+        <div class="history-title">TABS</div>
+
+        <button class="nav-button" onclick="showFeature('Library')">▤ Library</button>
+        <button class="nav-button" onclick="showFeature('Projects')">▣ Projects</button>
+        <button class="nav-button" onclick="showFeature('Writing')">✎ Writing</button>
+        <button class="nav-button" onclick="showFeature('Coding')">⌘ Coding</button>
+        <button class="nav-button" onclick="showFeature('Study')">◉ Study</button>
+        <button class="nav-button" onclick="showFeature('History')">◷ History</button>
+
+        <div class="side-label">YOUR CHATS</div>
+        <div id="history" class="history"></div>
+
+        <div class="profile">
+            <div class="avatar">L</div>
+            <div>
+                <strong id="profileName">Your account</strong>
+                <small>LOCA AI</small>
+            </div>
+        <button class="settings-btn" onclick="openSettings()">⚙</button>
+        </div>
+
+    </aside>
+
+    <main class="main">
+
+        <header class="topbar">
+            <span>LOCA AI</span>
+            <span class="status"><i></i> Online</span>
+            <div class="model-selector">
+        <select id="modelSelect" onchange="changeModel()">
+        <option value="LOCA Fast">LOCA Fast</option>
+        <option value="LOCA Smart" selected>LOCA Smart</option>
+        <option value="LOCA Pro">LOCA Pro</option>
+        </select>
+    </div>
+        </header>
+
+        <section class="chat-area" id="chatArea">
+
+            <div class="welcome" id="welcome">
+                <div class="welcome-icon">✦</div>
+                <h1>Hello<span id="helloName"></span>.</h1>
+                <p>What can I help you with today?</p>
+
+                <div class="suggestions">
+                    <button onclick="suggest('Help me with a project')">✧ Start a project</button>
+                    <button onclick="suggest('Explain something interesting')">◈ Learn something</button>
+                    <button onclick="suggest('Give me creative ideas')">✦ Get creative ideas</button>
+                </div>
+            </div>
+
+            <div class="messages" id="messages"></div>
+
+        </section>
+
+        <div class="composer-area">
+            <form class="composer" id="chatForm">
+                <button type="button" class="attach" title="Attach a file">＋</button>
+                <input id="messageInput" type="text"
+                    placeholder="Message LOCA..." autocomplete="off">
+                <button type="submit" class="send">↑</button>
+            </form>
+
+            <p class="disclaimer">LOCA AI can make mistakes. Check important information.</p>
+        </div>
+
+    </main>
+
+</div>
+
+
+
+<script src="script.js"></script>
+</body>
+</html>
