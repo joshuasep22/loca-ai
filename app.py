@@ -126,7 +126,7 @@ client = OpenAI(
 
 MODEL = "openai/gpt-oss-120b"
 
-VISION_MODEL = "gemini-2.5-flash"
+VISION_MODEL = "qwen/qwen3.8-27b"
 
 IMAGE_MODEL = "@cf/black-forest-labs/flux-1-schnell"
 
