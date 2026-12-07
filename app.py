@@ -124,7 +124,7 @@ client = OpenAI(
     max_retries=1
 )
 
-MODEL = "qwen3-32b:free"
+MODEL = "openai/gpt-oss-120b"
 
 VISION_MODEL = "gemini-2.5-flash"
 
