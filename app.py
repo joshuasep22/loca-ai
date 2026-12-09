@@ -1558,6 +1558,178 @@ async def home():
 # START SERVER
 # =====================================
 
+# =====================================
+# LOCA AI - ELEVENLABS VOICE ENGINE
+# APPEND TO app.py
+# =====================================
+
+from fastapi.responses import Response
+from pydantic import BaseModel, Field
+
+ELEVENLABS_API_KEY = os.getenv("ELEVENLABS_API_KEY", "")
+ELEVENLABS_BASE = "https://api.elevenlabs.io/v1"
+
+VOICE_STYLES = {
+    "warm": ["warm", "friendly", "conversational"],
+    "professional": ["professional", "clear", "confident"],
+    "calm": ["calm", "gentle", "soft"],
+    "energetic": ["energetic", "expressive", "upbeat"]
+}
+
+VOICE_REGIONS = {
+    "en-GB": ["british", "english", "uk"],
+    "en-US": ["american", "us"],
+    "en-CA": ["canadian", "canada"],
+    "en-AU": ["australian"],
+    "en-IE": ["irish"]
+}
+
+voice_logs = defaultdict(deque)
+voice_lock = Lock()
+
+
+def voice_headers():
+    if not ELEVENLABS_API_KEY:
+        raise HTTPException(
+            status_code=503,
+            detail="ElevenLabs is not configured."
+        )
+
+    return {"xi-api-key": ELEVENLABS_API_KEY}
+
+
+def voice_limit(uid):
+    now = time.monotonic()
+
+    with voice_lock:
+        entries = voice_logs[uid]
+
+        while entries and now - entries[0] > 3600:
+            entries.popleft()
+
+        if len(entries) >= 30:
+            raise HTTPException(
+                status_code=429,
+                detail="Hourly voice limit reached."
+            )
+
+        entries.append(now)
+
+
+def get_elevenlabs_voices():
+    try:
+        result = requests.get(
+            ELEVENLABS_BASE + "/voices",
+            headers=voice_headers(),
+            timeout=15
+        )
+
+        result.raise_for_status()
+        return result.json().get("voices", [])
+
+    except requests.RequestException:
+        raise HTTPException(
+            status_code=503,
+            detail="Unable to load ElevenLabs voices."
+        )
+
+
+@app.get("/voices")
+def list_loca_voices(
+    user: dict = Depends(verify_firebase_user)
+):
+    voices = get_elevenlabs_voices()
+
+    return {
+        "voices": [
+            {
+                "voice_id": voice.get("voice_id"),
+                "name": voice.get("name", "Voice"),
+                "category": voice.get("category", ""),
+                "labels": voice.get("labels") or {},
+                "preview_url": voice.get("preview_url")
+            }
+            for voice in voices
+            if voice.get("voice_id")
+        ]
+    }
+
+
+class LocaSpeechRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=3000)
+    voice_id: str = Field(min_length=1, max_length=128)
+
+
+@app.post("/voice/speak")
+def loca_speak(
+    request: LocaSpeechRequest,
+    user: dict = Depends(verify_firebase_user)
+):
+    voices = get_elevenlabs_voices()
+
+    allowed_ids = {
+        voice.get("voice_id")
+        for voice in voices
+    }
+
+    if request.voice_id not in allowed_ids:
+        raise HTTPException(
+            status_code=400,
+            detail="Please select an available voice."
+        )
+
+    voice_limit(user["uid"])
+
+    try:
+        result = requests.post(
+            ELEVENLABS_BASE
+            + "/text-to-speech/"
+            + request.voice_id,
+            headers={
+                **voice_headers(),
+                "Content-Type": "application/json",
+                "Accept": "audio/mpeg"
+            },
+            json={
+                "text": request.text,
+                "model_id": "eleven_multilingual_v2",
+                "voice_settings": {
+                    "stability": 0.55,
+                    "similarity_boost": 0.75
+                }
+            },
+            timeout=45
+        )
+
+        if not result.ok:
+            print(
+                "ELEVENLABS ERROR:",
+                result.status_code,
+                flush=True
+            )
+
+            raise HTTPException(
+                status_code=503,
+                detail="Voice generation is unavailable."
+            )
+
+        return Response(
+            content=result.content,
+            media_type="audio/mpeg",
+            headers={"Cache-Control": "no-store"}
+        )
+
+    except requests.RequestException:
+        raise HTTPException(
+            status_code=503,
+            detail="Unable to connect to ElevenLabs."
+        )
+
+
+# =====================================
+# END OF LOCA AI BACKEND
+# =====================================
+
 if __name__ == "__main__":
 
     import uvicorn
@@ -1624,7 +1796,3 @@ if __name__ == "__main__":
         )
     )
 
-
-# =====================================
-# END OF LOCA AI BACKEND
-# =====================================
