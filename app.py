@@ -1847,3 +1847,138 @@ VOICE_STYLE:
 - Be straight to the point no added description.
 """
 
+# =====================================
+# LOCA CONNECT - MAKE INTEGRATION
+# =====================================
+
+from urllib.parse import urlparse
+
+MAKE_WEBHOOK_URL = os.getenv("MAKE_WEBHOOK_URL", "").strip()
+MAKE_API_KEY = os.getenv("MAKE_API_KEY", "").strip()
+
+MAKE_ALLOWED_UID = os.getenv("MAKE_ALLOWED_UID", "").strip()
+
+connect_lock = Lock()
+connect_last_test = 0.0
+
+
+def make_configured():
+
+    parsed = urlparse(MAKE_WEBHOOK_URL)
+
+    return bool(
+        MAKE_API_KEY
+        and MAKE_ALLOWED_UID
+        and parsed.scheme == "https"
+        and parsed.hostname == "hook.eu1.make.com"
+        and parsed.path
+        and not parsed.username
+        and not parsed.password
+        and not parsed.query
+        and not parsed.fragment
+    )
+
+
+def verify_connect_owner(
+    user: dict = Depends(verify_firebase_user)
+):
+
+    if (
+        not MAKE_ALLOWED_UID
+        or user["uid"] != MAKE_ALLOWED_UID
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="LOCA Connect is restricted to its owner."
+        )
+
+    return user
+
+
+# =====================================
+# CONNECTION STATUS
+# =====================================
+
+@app.get("/connect/status")
+def connect_status(
+    user: dict = Depends(verify_connect_owner)
+):
+
+    return {
+        "engine": "LOCA Connect",
+        "provider": "Make",
+        "configured": make_configured(),
+        "preview": True,
+        "available_actions": ["test"],
+        "external_actions_enabled": False
+    }
+
+
+# =====================================
+# TEST CONNECTION
+# =====================================
+
+@app.post("/connect/test")
+def connect_test(
+    user: dict = Depends(verify_connect_owner)
+):
+
+    global connect_last_test
+
+    if not make_configured():
+        raise HTTPException(
+            status_code=503,
+            detail="LOCA Connect is not configured."
+        )
+
+    with connect_lock:
+
+        now = time.monotonic()
+
+        if now - connect_last_test < 30:
+            raise HTTPException(
+                status_code=429,
+                detail="Please wait before testing again."
+            )
+
+        connect_last_test = now
+
+    try:
+
+        result = requests.post(
+            MAKE_WEBHOOK_URL,
+            headers={
+                "x-make-apikey": MAKE_API_KEY,
+                "Content-Type": "application/json"
+            },
+            json={
+                "action": "test",
+                "message": "Hello from LOCA AI"
+            },
+            timeout=20,
+            allow_redirects=False
+        )
+
+        if not 200 <= result.status_code < 300:
+            raise HTTPException(
+                status_code=502,
+                detail="Make did not accept the request."
+            )
+
+        return {
+            "success": True,
+            "provider": "Make",
+            "message": "Make accepted the LOCA test request."
+        }
+
+    except requests.RequestException:
+
+        raise HTTPException(
+            status_code=503,
+            detail="Unable to connect to Make."
+        )
+
+
+# =====================================
+# END OF LOCA CONNECT
+# =====================================
