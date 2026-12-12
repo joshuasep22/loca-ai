@@ -2213,15 +2213,15 @@ def loca_calendar_intelligence(request, user):
     text = request.message.lower().strip().replace("?", "'")
 
     if not re.search(
-        r"\\b(my schedule|my calendar|my agenda|my events|"
+        r"\b(my schedule|my calendar|my agenda|my events|"
         r"am i busy|am i free|my next event|"
-        r"what do i have planned|what have i got planned)\\b",
+        r"what do i have planned|what have i got planned)\b",
         text
     ):
         return None
 
     if re.search(
-        r"\\b(create|delete|cancel|reschedule|remove|book|add)\\b",
+        r"\b(create|delete|cancel|reschedule|remove|book|add)\b",
         text
     ):
         return "Calendar access is read-only. I cannot change your events."
@@ -2262,7 +2262,7 @@ def loca_calendar_intelligence(request, user):
         ]
 
         for index, weekday in enumerate(weekdays):
-            if re.search(r"\\b" + weekday + r"\\b", text):
+            if re.search(r"\b" + weekday + r"\b", text):
                 first_day = today + timedelta(
                     days=(index - today.weekday()) % 7
                 )
@@ -2345,6 +2345,6 @@ def loca_calendar_intelligence(request, user):
     if len(events) >= 10:
         lines.append("Showing results from the first ten retrieved events.")
 
-    return "\\n".join(lines)
+    return "\n".join(lines)
 
 # END OF CALENDAR INTELLIGENCE
