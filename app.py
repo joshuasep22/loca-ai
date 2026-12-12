@@ -1,4 +1,4 @@
-﻿import os
+import os
 import time
 import base64
 import re
@@ -2047,7 +2047,23 @@ def loca_calendar_events(
         if len(result.content) > 100000:
             raise ValueError("Calendar response too large")
 
-        data = result.json()
+        try:
+            data = result.json()
+        except ValueError:
+            if result.content.strip() == b"Accepted":
+                reason = "Make returned Accepted instead of calendar JSON."
+            elif not result.content.strip():
+                reason = "Make returned an empty response."
+            else:
+                reason = "Make returned invalid calendar JSON."
+
+            print("LOCA CALENDAR:", reason, flush=True)
+
+            raise HTTPException(
+                status_code=502,
+                detail=reason
+            )
+
 
         if not isinstance(data, dict):
             raise ValueError("Invalid calendar response")
