@@ -1,4 +1,4 @@
-﻿import os
+import os
 import time
 import base64
 import re
@@ -2421,6 +2421,22 @@ def loca_gmail_emails(
 
     try:
         data = result.json()
+
+        print("GMAIL DEBUG: Response type:", type(data).__name__)
+
+        if isinstance(data, dict):
+            print("GMAIL DEBUG: Success type:", type(data.get("success")).__name__)
+            emails_debug = data.get("emails")
+            print("GMAIL DEBUG: Emails type:", type(emails_debug).__name__)
+
+            if isinstance(emails_debug, list):
+                print("GMAIL DEBUG: Email count:", len(emails_debug))
+
+                for item in emails_debug[:1]:
+                    if isinstance(item, dict):
+                        for field in ("id", "subject", "sender_name", "sender_email", "date"):
+                            print("GMAIL DEBUG:", field, type(item.get(field)).__name__)
+
 
         if not isinstance(data, dict):
             raise ValueError()
