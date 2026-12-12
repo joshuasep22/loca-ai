@@ -739,6 +739,19 @@ def chat(
         # AUTOMATIC SEARCH DETECTION
         # =================================
 
+        if not request.image and not request.attachments:
+            calendar_reply = loca_calendar_intelligence(request, user)
+
+            if calendar_reply is not None:
+                return {
+                    "reply": calendar_reply,
+                    "response": calendar_reply,
+                    "model": request.model,
+                    "vision": False,
+                    "calendar_used": True,
+                    "success": True
+                }
+
         search_requested = (
             detect_web_search(message)
             and not request.image
@@ -2098,6 +2111,12 @@ def loca_calendar_events(
 
         for event in events[:10]:
 
+            if isinstance(event, dict) and event and all(
+                value is None for value in event.values()
+            ):
+                continue
+
+
             if not isinstance(event, dict):
                 raise ValueError("Invalid calendar event")
 
@@ -2180,3 +2199,152 @@ requests.post = loca_debug_post
 # =====================================
 # END OF LOCA CONNECT
 # =====================================
+
+# =====================================
+# LOCA CALENDAR INTELLIGENCE V1
+# =====================================
+
+from datetime import timedelta, date
+import json
+
+
+def loca_calendar_intelligence(request, user):
+
+    text = request.message.lower().strip().replace("?", "'")
+
+    if not re.search(
+        r"\\b(my schedule|my calendar|my agenda|my events|"
+        r"am i busy|am i free|my next event|"
+        r"what do i have planned|what have i got planned)\\b",
+        text
+    ):
+        return None
+
+    if re.search(
+        r"\\b(create|delete|cancel|reschedule|remove|book|add)\\b",
+        text
+    ):
+        return "Calendar access is read-only. I cannot change your events."
+
+    if not MAKE_ALLOWED_UID or user["uid"] != MAKE_ALLOWED_UID:
+        return "Google Calendar is not connected to your account."
+
+    try:
+        zone = ZoneInfo(request.timezone)
+    except (ZoneInfoNotFoundError, ValueError):
+        zone = ZoneInfo("UTC")
+
+    today = datetime.now(zone).date()
+    first_day = today
+    last_day = today + timedelta(days=6)
+    heading = "Upcoming events"
+
+    if "tomorrow" in text:
+        first_day = today + timedelta(days=1)
+        last_day = first_day
+        heading = "Tomorrow's schedule"
+
+    elif "today" in text:
+        last_day = today
+        heading = "Today's schedule"
+
+    elif "next week" in text:
+        return "I currently have access to the upcoming seven days only."
+
+    elif "this week" in text:
+        last_day = today + timedelta(days=6 - today.weekday())
+        heading = "Remaining events this week"
+
+    else:
+        weekdays = [
+            "monday", "tuesday", "wednesday",
+            "thursday", "friday", "saturday", "sunday"
+        ]
+
+        for index, weekday in enumerate(weekdays):
+            if re.search(r"\\b" + weekday + r"\\b", text):
+                first_day = today + timedelta(
+                    days=(index - today.weekday()) % 7
+                )
+                last_day = first_day
+                heading = weekday.capitalize() + "'s schedule"
+                break
+
+    try:
+        result = loca_calendar_events(user=user)
+        data = json.loads(result.body)
+        events = data["events"]
+
+    except HTTPException as error:
+        if error.status_code == 429:
+            return "Please wait 30 seconds before checking your calendar again."
+
+        return "I couldn't retrieve your Google Calendar right now."
+
+    def local_date(value):
+        if len(value) == 10:
+            return date.fromisoformat(value)
+
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=zone)
+
+        return parsed.astimezone(zone).date()
+
+    selected = []
+
+    for event in events:
+        event_day = local_date(event["start"])
+        end_day = local_date(event["end"])
+
+        if len(event["end"]) == 10:
+            end_day -= timedelta(days=1)
+
+        if event_day <= last_day and end_day >= first_day:
+            selected.append(event)
+
+    selected.sort(key=lambda event: event["start"])
+
+    if "next event" in text:
+        selected = selected[:1]
+        heading = "Your next event"
+
+    if not selected:
+        return (
+            "No matching upcoming events were found in Google Calendar. "
+            "The preview checks up to ten events."
+        )
+
+    lines = ["**" + heading + "**", ""]
+
+    for event in selected:
+        start = event["start"]
+
+        if len(start) == 10:
+            when = date.fromisoformat(start).strftime("%A, %d %B")
+            when += " - All day"
+
+        else:
+            parsed = datetime.fromisoformat(start.replace("Z", "+00:00"))
+
+            if parsed.tzinfo is None:
+                parsed = parsed.replace(tzinfo=zone)
+
+            when = parsed.astimezone(zone).strftime(
+                "%A, %d %B at %H:%M"
+            )
+
+        title = " ".join(event["summary"].split())
+
+        lines.append("- " + title + " - " + when)
+
+    lines.append("")
+    lines.append("Source: Google Calendar (read-only preview).")
+
+    if len(events) >= 10:
+        lines.append("Showing results from the first ten retrieved events.")
+
+    return "\\n".join(lines)
+
+# END OF CALENDAR INTELLIGENCE
