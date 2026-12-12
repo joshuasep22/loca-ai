@@ -1978,6 +1978,155 @@ def connect_test(
             detail="Unable to connect to Make."
         )
 
+# =====================================
+# LOCA CONNECT - GOOGLE CALENDAR
+# =====================================
+
+from fastapi.responses import JSONResponse
+
+calendar_lock = Lock()
+calendar_last_request = 0.0
+
+
+@app.post("/connect/calendar/events")
+def loca_calendar_events(
+    user: dict = Depends(verify_connect_owner)
+):
+
+    global calendar_last_request
+
+    if not make_configured():
+        raise HTTPException(
+            status_code=503,
+            detail="LOCA Connect is not configured."
+        )
+
+    # Calendar preview must be explicitly enabled
+
+    if os.getenv("LOCA_CALENDAR_ENABLED", "").lower() != "true":
+        raise HTTPException(
+            status_code=503,
+            detail="Google Calendar preview is disabled."
+        )
+
+    # Rate limiting
+
+    with calendar_lock:
+
+        now = time.monotonic()
+
+        if now - calendar_last_request < 30:
+            raise HTTPException(
+                status_code=429,
+                detail="Please wait before refreshing your calendar."
+            )
+
+        calendar_last_request = now
+
+    # Request upcoming events from Make
+
+    try:
+
+        result = requests.post(
+            MAKE_WEBHOOK_URL,
+            headers={
+                "x-make-apikey": MAKE_API_KEY,
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            },
+            json={
+                "action": "calendar_list"
+            },
+            timeout=25,
+            allow_redirects=False
+        )
+
+        if result.status_code != 200:
+            raise ValueError("Calendar request failed")
+
+        if len(result.content) > 100000:
+            raise ValueError("Calendar response too large")
+
+        data = result.json()
+
+        if not isinstance(data, dict):
+            raise ValueError("Invalid calendar response")
+
+        if data.get("success") is not True:
+            raise ValueError("Calendar request unsuccessful")
+
+        events = data.get("events")
+
+        if not isinstance(events, list):
+            raise ValueError("Invalid events array")
+
+        # Validate dates
+
+        def safe_calendar_date(value):
+
+            if isinstance(value, dict):
+                value = value.get("dateTime") or value.get("date")
+
+            if not isinstance(value, str) or len(value) > 64:
+                raise ValueError("Invalid event date")
+
+            datetime.fromisoformat(
+                value.replace("Z", "+00:00")
+            )
+
+            return value
+
+        # Only return necessary calendar fields
+
+        safe_events = []
+
+        for event in events[:10]:
+
+            if not isinstance(event, dict):
+                raise ValueError("Invalid calendar event")
+
+            summary = event.get("summary") or "Untitled event"
+
+            if not isinstance(summary, str):
+                raise ValueError("Invalid event title")
+
+            safe_events.append({
+                "summary": summary[:250],
+                "start": safe_calendar_date(event.get("start")),
+                "end": safe_calendar_date(event.get("end"))
+            })
+
+        return JSONResponse(
+            content={
+                "success": True,
+                "provider": "Google Calendar",
+                "read_only": True,
+                "count": len(safe_events),
+                "events": safe_events
+            },
+            headers={
+                "Cache-Control": "no-store"
+            }
+        )
+
+    except requests.RequestException:
+
+        raise HTTPException(
+            status_code=503,
+            detail="Unable to connect to Google Calendar."
+        )
+
+    except (ValueError, TypeError):
+
+        raise HTTPException(
+            status_code=502,
+            detail="Invalid calendar response from Make."
+        )
+
+
+# =====================================
+# END OF LOCA GOOGLE CALENDAR
+# =====================================
 
 # =====================================
 # END OF LOCA CONNECT
