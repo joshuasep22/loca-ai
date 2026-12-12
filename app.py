@@ -1,4 +1,4 @@
-import os
+﻿import os
 import time
 import base64
 import re
@@ -2348,3 +2348,153 @@ def loca_calendar_intelligence(request, user):
     return "\n".join(lines)
 
 # END OF CALENDAR INTELLIGENCE
+
+# =====================================
+# LOCA CONNECT - GMAIL ENGINE V1
+# =====================================
+
+gmail_lock = Lock()
+gmail_last_request = float("-inf")
+
+
+@app.post("/connect/gmail/emails")
+def loca_gmail_emails(
+    user: dict = Depends(verify_connect_owner)
+):
+    global gmail_last_request
+
+    if not make_configured():
+        raise HTTPException(
+            status_code=503,
+            detail="LOCA Connect is not configured."
+        )
+
+    if os.getenv("LOCA_GMAIL_ENABLED", "").lower() != "true":
+        raise HTTPException(
+            status_code=503,
+            detail="Gmail preview is disabled."
+        )
+
+    with gmail_lock:
+        now = time.monotonic()
+
+        if now - gmail_last_request < 30:
+            raise HTTPException(
+                status_code=429,
+                detail="Please wait 30 seconds before refreshing Gmail."
+            )
+
+        gmail_last_request = now
+
+    try:
+        result = requests.post(
+            MAKE_WEBHOOK_URL,
+            headers={
+                "x-make-apikey": MAKE_API_KEY,
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            },
+            json={
+                "action": "gmail_list"
+            },
+            timeout=25,
+            allow_redirects=False
+        )
+
+    except requests.RequestException:
+        raise HTTPException(
+            status_code=503,
+            detail="Unable to connect to Gmail."
+        )
+
+    if result.status_code != 200:
+        raise HTTPException(
+            status_code=502,
+            detail="Make returned an unsuccessful Gmail response."
+        )
+
+    if len(result.content) > 200000:
+        raise HTTPException(
+            status_code=502,
+            detail="Gmail response is too large."
+        )
+
+    try:
+        data = result.json()
+
+        if not isinstance(data, dict):
+            raise ValueError()
+
+        if data.get("success") is not True:
+            raise ValueError()
+
+        emails = data.get("emails")
+
+        if not isinstance(emails, list):
+            raise ValueError()
+
+        safe_emails = []
+
+        def safe_text(value, limit):
+            if value is None:
+                return ""
+
+            if not isinstance(value, str):
+                raise ValueError()
+
+            return value[:limit]
+
+        for email in emails[:10]:
+
+            if not isinstance(email, dict):
+                raise ValueError()
+
+            if email and all(
+                value is None for value in email.values()
+            ):
+                continue
+
+            message_id = safe_text(email.get("id"), 256)
+
+            if not message_id:
+                raise ValueError()
+
+            safe_emails.append({
+                "id": message_id,
+                "subject": safe_text(
+                    email.get("subject"), 300
+                ) or "No subject",
+                "sender_name": safe_text(
+                    email.get("sender_name"), 150
+                ),
+                "sender_email": safe_text(
+                    email.get("sender_email"), 254
+                ),
+                "date": safe_text(
+                    email.get("date"), 100
+                )
+            })
+
+        return JSONResponse(
+            content={
+                "success": True,
+                "provider": "Gmail",
+                "read_only": True,
+                "count": len(safe_emails),
+                "emails": safe_emails
+            },
+            headers={
+                "Cache-Control": "no-store"
+            }
+        )
+
+    except (ValueError, TypeError):
+        raise HTTPException(
+            status_code=502,
+            detail="Invalid Gmail response from Make."
+        )
+
+
+# =====================================
+# END OF GMAIL ENGINE V1
+# =====================================
