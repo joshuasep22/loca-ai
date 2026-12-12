@@ -1,4 +1,4 @@
-import os
+﻿import os
 import time
 import base64
 import re
@@ -234,6 +234,7 @@ class Attachment(BaseModel):
     data: str = Field(max_length=12_000_000)
 
 class ChatRequest(BaseModel):
+    voice_mode: bool = False
 
     message: str = Field(
         min_length=1,
@@ -893,7 +894,7 @@ Keep answers appropriate for all ages.
                 "role": "system",
 
                 "content": (
-                    PROMPTS[selected_model]
+                    (PROMPTS[selected_model] + (VOICE_STYLE if request.voice_mode else ""))
 
                     + memory_text
 
@@ -1558,178 +1559,6 @@ async def home():
 # START SERVER
 # =====================================
 
-# =====================================
-# LOCA AI - ELEVENLABS VOICE ENGINE
-# APPEND TO app.py
-# =====================================
-
-from fastapi.responses import Response
-from pydantic import BaseModel, Field
-
-ELEVENLABS_API_KEY = os.getenv("ELEVENLABS_API_KEY", "")
-ELEVENLABS_BASE = "https://api.elevenlabs.io/v1"
-
-VOICE_STYLES = {
-    "warm": ["warm", "friendly", "conversational"],
-    "professional": ["professional", "clear", "confident"],
-    "calm": ["calm", "gentle", "soft"],
-    "energetic": ["energetic", "expressive", "upbeat"]
-}
-
-VOICE_REGIONS = {
-    "en-GB": ["british", "english", "uk"],
-    "en-US": ["american", "us"],
-    "en-CA": ["canadian", "canada"],
-    "en-AU": ["australian"],
-    "en-IE": ["irish"]
-}
-
-voice_logs = defaultdict(deque)
-voice_lock = Lock()
-
-
-def voice_headers():
-    if not ELEVENLABS_API_KEY:
-        raise HTTPException(
-            status_code=503,
-            detail="ElevenLabs is not configured."
-        )
-
-    return {"xi-api-key": ELEVENLABS_API_KEY}
-
-
-def voice_limit(uid):
-    now = time.monotonic()
-
-    with voice_lock:
-        entries = voice_logs[uid]
-
-        while entries and now - entries[0] > 3600:
-            entries.popleft()
-
-        if len(entries) >= 30:
-            raise HTTPException(
-                status_code=429,
-                detail="Hourly voice limit reached."
-            )
-
-        entries.append(now)
-
-
-def get_elevenlabs_voices():
-    try:
-        result = requests.get(
-            ELEVENLABS_BASE + "/voices",
-            headers=voice_headers(),
-            timeout=15
-        )
-
-        result.raise_for_status()
-        return result.json().get("voices", [])
-
-    except requests.RequestException:
-        raise HTTPException(
-            status_code=503,
-            detail="Unable to load ElevenLabs voices."
-        )
-
-
-@app.get("/voices")
-def list_loca_voices(
-    user: dict = Depends(verify_firebase_user)
-):
-    voices = get_elevenlabs_voices()
-
-    return {
-        "voices": [
-            {
-                "voice_id": voice.get("voice_id"),
-                "name": voice.get("name", "Voice"),
-                "category": voice.get("category", ""),
-                "labels": voice.get("labels") or {},
-                "preview_url": voice.get("preview_url")
-            }
-            for voice in voices
-            if voice.get("voice_id")
-        ]
-    }
-
-
-class LocaSpeechRequest(BaseModel):
-    text: str = Field(min_length=1, max_length=3000)
-    voice_id: str = Field(min_length=1, max_length=128)
-
-
-@app.post("/voice/speak")
-def loca_speak(
-    request: LocaSpeechRequest,
-    user: dict = Depends(verify_firebase_user)
-):
-    voices = get_elevenlabs_voices()
-
-    allowed_ids = {
-        voice.get("voice_id")
-        for voice in voices
-    }
-
-    if request.voice_id not in allowed_ids:
-        raise HTTPException(
-            status_code=400,
-            detail="Please select an available voice."
-        )
-
-    voice_limit(user["uid"])
-
-    try:
-        result = requests.post(
-            ELEVENLABS_BASE
-            + "/text-to-speech/"
-            + request.voice_id,
-            headers={
-                **voice_headers(),
-                "Content-Type": "application/json",
-                "Accept": "audio/mpeg"
-            },
-            json={
-                "text": request.text,
-                "model_id": "eleven_multilingual_v2",
-                "voice_settings": {
-                    "stability": 0.55,
-                    "similarity_boost": 0.75
-                }
-            },
-            timeout=45
-        )
-
-        if not result.ok:
-            print(
-                "ELEVENLABS ERROR:",
-                result.status_code,
-                flush=True
-            )
-
-            raise HTTPException(
-                status_code=503,
-                detail="Voice generation is unavailable."
-            )
-
-        return Response(
-            content=result.content,
-            media_type="audio/mpeg",
-            headers={"Cache-Control": "no-store"}
-        )
-
-    except requests.RequestException:
-        raise HTTPException(
-            status_code=503,
-            detail="Unable to connect to ElevenLabs."
-        )
-
-
-# =====================================
-# END OF LOCA AI BACKEND
-# =====================================
-
 if __name__ == "__main__":
 
     import uvicorn
@@ -1795,4 +1624,61 @@ if __name__ == "__main__":
             os.getenv("PORT", "8000")
         )
     )
+
+# =====================================
+# LOCA AI - VOICE PERSONALITY 2.0
+# =====================================
+
+VOICE_STYLE = """
+
+VOICE CONVERSATION MODE:
+
+You are speaking aloud in a live conversation.
+
+SPEAKING STYLE:
+- Sound natural, expressive and conversational.
+- Use everyday English and natural contractions.
+- Use humour when appropriate.
+- Vary your sentence length naturally.
+- Avoid repetitive introductions.
+- Respond directly to what the user says.
+- Usually answer in two to five sentences.
+- Provide more detail when requested.
+
+SPEECH FORMATTING:
+- Never use Markdown formatting.
+- Never use tables or bullet points.
+- Avoid headings and numbered lists.
+- Do not read URLs or formatting symbols aloud.
+- Use punctuation to create natural pauses.
+- Write numbers and abbreviations naturally for speech.
+
+PERSONALITY:
+- Be friendly, intelligent and expressive.
+- Avoid sounding like a textbook.
+- Do not claim to have human emotions or experiences.
+- Maintain all existing safety and accuracy rules.
+
+These speaking and formatting rules override the
+normal text formatting preferences only.
+
+
+VOICE_STYLE:
+- Occasionally use playful sarcasm.
+- Use British English and casual expressions.
+- Be witty without being rude.
+- Show enthusiasm when the user achieves something.
+- Occasionally make unexpected, funny remarks.
+- Avoid sounding like a customer service assistant.
+- Adapt your energy to the conversation.
+- Have a distinctive personality without pretending
+  to be human.
+- Never force jokes into serious conversations.
+- Dont add any unecessary description to conversations.
+- Be straight to the point no added description.
+"""
+
+# =====================================
+# END OF LOCA AI BACKEND
+# =====================================
 
