@@ -2123,10 +2123,43 @@ def loca_calendar_events(
             detail="Invalid calendar response from Make."
         )
 
+# =====================================
+# LOCA CONNECT - SAFE ERROR LOGGING
+# =====================================
 
-# =====================================
-# END OF LOCA GOOGLE CALENDAR
-# =====================================
+import logging
+
+loca_logger = logging.getLogger("uvicorn.error")
+
+def loca_log_connection_error(error):
+    loca_logger.error(
+        "LOCA Connect failure: %s",
+        type(error).__name__
+    )
+
+original_make_post = requests.post
+
+def loca_debug_post(url, *args, **kwargs):
+    if url != MAKE_WEBHOOK_URL:
+        return original_make_post(url, *args, **kwargs)
+
+    try:
+        loca_logger.info("LOCA Connect: contacting Make")
+
+        response = original_make_post(url, *args, **kwargs)
+
+        loca_logger.info(
+            "LOCA Connect: Make returned HTTP %s",
+            response.status_code
+        )
+
+        return response
+
+    except requests.RequestException as error:
+        loca_log_connection_error(error)
+        raise
+
+requests.post = loca_debug_post
 
 # =====================================
 # END OF LOCA CONNECT
