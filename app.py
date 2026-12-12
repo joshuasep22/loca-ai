@@ -2450,30 +2450,24 @@ def loca_gmail_emails(
             raise ValueError()
 
         safe_emails = []
+        skipped = 0
 
         def safe_text(value, limit):
-            if value is None:
-                return ""
-
-            if not isinstance(value, str):
-                raise ValueError()
-
-            return value[:limit]
+            if isinstance(value, str):
+                return value[:limit]
+            return ""
 
         for email in emails[:10]:
 
             if not isinstance(email, dict):
-                raise ValueError()
-
-            if email and all(
-                value is None for value in email.values()
-            ):
+                skipped += 1
                 continue
 
-            message_id = safe_text(email.get("id"), 256)
+            message_id = safe_text(email.get("id"), 256).strip()
 
             if not message_id:
-                raise ValueError()
+                skipped += 1
+                continue
 
             safe_emails.append({
                 "id": message_id,
@@ -2491,12 +2485,22 @@ def loca_gmail_emails(
                 )
             })
 
+        print("GMAIL DEBUG: Valid emails:", len(safe_emails), flush=True)
+        print("GMAIL DEBUG: Skipped emails:", skipped, flush=True)
+
+        if emails and not safe_emails:
+            raise HTTPException(
+                status_code=502,
+                detail="No valid Gmail message IDs were returned."
+            )
+
         return JSONResponse(
             content={
                 "success": True,
                 "provider": "Gmail",
                 "read_only": True,
                 "count": len(safe_emails),
+                "skipped": skipped,
                 "emails": safe_emails
             },
             headers={
