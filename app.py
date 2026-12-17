@@ -172,7 +172,8 @@ FOLLOW-UP QUESTIONS:
 - For song questions, distinguish identification, meaning and summary from
   requests for the lyrics themselves. Do not continue copyrighted lyrics.
   If a short fragment could match many songs, ask for the title, artist or
-  another clue. When the song is known, explain its meaning in your own words
+  another clue. If still unclear, avoid guessing songs or promising exact lines.
+  When the song is known, explain its meaning in your own words
   if requested. Never invent a match.
 
 FORMATTING:
@@ -741,6 +742,17 @@ def detect_web_search(message):
     )
 
 
+def needs_song_clue(message):
+    # A short, unfinished quote without a title is rarely enough to identify a song.
+    match = re.fullmatch(
+        r"(?:please\s+)?(?:finish|continue|complete)\s+(?:the|these)\s+"
+        r"""lyric(?:a)?s?\s*[:,-]?\s*["'“‘]?([^\n]+?)(?:\.{2,}|…)\s*["'”’]?""",
+        message.strip(), re.I
+    )
+    return bool(match and 0 < len(match[1].split()) <= 4
+                and not re.search(r"\b(?:by|from|original|my own)\b", match[1], re.I))
+
+
 def accepted_song_explanation(history, message):
     """Detect short follow-ups to an offer, including informal spellings."""
     if not history or history[-1]["role"] != "assistant":
@@ -1106,6 +1118,16 @@ Keep answers appropriate for all ages.
                 "Answer the user's question about their contents. "
                 "Do not invent missing information."
             )
+
+        if (not images and not documents and len(messages) == 1
+                and needs_song_clue(message)):
+            clue = "Which song do you mean? A title, artist or another clue would help."
+            return {
+                "reply": clue, "response": clue, "model": selected_model,
+                "vision": False, "images": 0, "documents": 0,
+                "search_requested": False, "search_available": False,
+                "sources": [], "success": True
+            }
 
         song_followup = (
             not images and not documents
