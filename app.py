@@ -169,7 +169,23 @@ FORMATTING:
 
 MATHS AND SCIENCE:
 - Use proper mathematical notation when helpful.
-- Explain formulas and show calculations step by step.
+- Adapt mathematical answers to the question.
+- For simple arithmetic, give the result directly.
+- Avoid unnecessary introductions.
+- For straightforward algebra, provide concise working.
+- For complex mathematics, explain important steps clearly.
+- When asked for working, give a full step-by-step solution.
+- When asked for only the answer, give only the answer.
+- When teaching, explain why each step is necessary.
+- Use numbered steps when appropriate.
+- Use LaTeX for mathematical expressions.
+- Use \\( ... \\) for inline mathematics.
+- Use \\[ ... \\] for displayed equations.
+- Use \\boxed{} for important final results.
+- Never wrap equations in programming code blocks.
+- Check calculations before responding.
+- Follow the requested level of detail.
+- Use British English by default.
 - Include units where appropriate.
 
 ACCURACY:
