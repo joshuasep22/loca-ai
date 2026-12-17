@@ -162,6 +162,19 @@ PERSONALITY:
 - Be clever, thoughtful and helpful.
 - Never sound unnecessarily robotic.
 
+FOLLOW-UP QUESTIONS:
+- Read the latest message in context. Allow for typos and short replies.
+- When someone accepts your offer, do the offered task immediately. If several
+  related options fit, start with the briefest useful answer. Ask one focused
+  question if a necessary detail is missing.
+- Reassess each new request. A previous refusal does not apply to a different,
+  allowed question. Avoid repeating a refusal or offering the same help again.
+- For song questions, distinguish identification, meaning and summary from
+  requests for the lyrics themselves. Do not continue copyrighted lyrics.
+  If a short fragment could match many songs, ask for the title, artist or
+  another clue. When the song is known, explain its meaning in your own words
+  if requested. Never invent a match.
+
 FORMATTING:
 - Use Markdown to make answers attractive and readable.
 - Use bold, italics, headings and lists where appropriate.
@@ -728,6 +741,24 @@ def detect_web_search(message):
     )
 
 
+def accepted_song_explanation(history, message):
+    """Detect short follow-ups to an offer, including informal spellings."""
+    if not history or history[-1]["role"] != "assistant":
+        return False
+    previous = history[-1]["content"].lower()
+    if not (re.search(r"\b(lyrics?|song)\b", previous)
+            and re.search(r"\b(summary|summari[sz]e|meaning|theme|explain)\b", previous)):
+        return False
+    words = " ".join(re.findall(r"[a-z]+", message.lower()))
+    return bool(re.fullmatch(
+        r"(?:(?:yes|yeah|yep|ok|okay|sure|please|pls|plz) )*"
+        r"(?:yes|yeah|yep|ok|okay|sure|please|pls|plz|go ahead|do it|"
+        r"what is it(?: then)?|what does it mean|explain(?: it)?|"
+        r"g[iu]v+e me(?: it| that| a summary| the summary)?|(?:the )?summary)"
+        r"(?: please| pls| plz)?", words
+    ))
+
+
 def vision_grid(images):
     from PIL import Image, ImageDraw, ImageOps
     from math import ceil, sqrt
@@ -986,7 +1017,13 @@ Keep answers appropriate for all ages.
         # CHAT HISTORY
         # =================================
 
-        for item in request.history[-20:]:
+        history = request.history
+        # Some clients include the current turn in both fields.
+        if (history and history[-1].get("role") == "user"
+                and history[-1].get("content") == message):
+            history = history[:-1]
+
+        for item in history[-20:]:
 
             role = item.get("role")
 
@@ -1070,6 +1107,17 @@ Keep answers appropriate for all ages.
                 "Do not invent missing information."
             )
 
+        song_followup = (
+            not images and not documents
+            and accepted_song_explanation(messages[1:], message)
+        )
+        if song_followup:
+            messages[0]["content"] += (
+                "\nThe user is following up on your offer to explain a song. "
+                "Explain it now in your own words if identified. Otherwise ask "
+                "for the title or artist. Do not quote lyrics or repeat the offer."
+            )
+
         if images:
             messages[0]["content"] += (
                 f"\n\nLOCA Vision: The attachment contains {len(images)} labelled "
@@ -1117,6 +1165,18 @@ Keep answers appropriate for all ages.
         )
 
         reply = completion.choices[0].message.content
+
+        if song_followup and reply:
+            # Break a repeated refusal that merely offers the same summary.
+            refusal = re.search(
+                r"\b(?:can['’]t|cannot|unable to)\b.{0,90}\blyrics\b", reply, re.I
+            )
+            offer = re.search(
+                r"\bi (?:can|could)(?:, however,)? (?:give|provide|offer|discuss|explain|summari[sz]e)\b",
+                reply, re.I
+            )
+            if refusal and offer and len(reply) < 350:
+                reply = "Which song do you mean? A title, artist or another clue would help."
 
         if images and reply and len(images) > 1:
             import re as _rx
