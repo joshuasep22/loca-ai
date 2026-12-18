@@ -1981,7 +1981,7 @@ async def home():
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-ELEVENLABS_API_KEY = os.getenv("ELEVENLABS_API_KEY", "")
+ELEVENLABS_API_KEY = os.getenv("ELEVENLABS_API_KEY", "").strip()
 ELEVENLABS_BASE = "https://api.elevenlabs.io/v1"
 
 VOICE_STYLES = {
@@ -2038,6 +2038,20 @@ def get_elevenlabs_voices():
             headers=voice_headers(),
             timeout=15
         )
+
+        if not result.ok:
+            try:
+                detail = result.json().get("detail", {})
+                reason = detail.get("status", "unknown") if isinstance(detail, dict) else "unknown"
+            except Exception:
+                reason = "unknown"
+
+            print(
+                "LOCA VOICE LIST ERROR:",
+                result.status_code,
+                reason,
+                flush=True
+            )
 
         result.raise_for_status()
         return result.json().get("voices", [])
@@ -2117,9 +2131,16 @@ def loca_speak(
         )
 
         if not result.ok:
+            try:
+                detail = result.json().get("detail", {})
+                reason = detail.get("status", "unknown") if isinstance(detail, dict) else "unknown"
+            except Exception:
+                reason = "unknown"
+
             print(
-                "ELEVENLABS ERROR:",
+                "LOCA SPEECH ERROR:",
                 result.status_code,
+                reason,
                 flush=True
             )
 
