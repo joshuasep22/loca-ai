@@ -1775,11 +1775,13 @@ def web_search(
     request: SearchRequest,
     user: dict = Depends(verify_firebase_user)
 ):
+    # LOCA MANUAL SEARCH V4
+
+    from urllib.parse import urlparse
 
     topic = request.topic.strip().lower()
 
     if topic not in APPROVED_SEARCH_TOPICS:
-
         raise HTTPException(
             status_code=400,
             detail="Please select an approved search topic."
@@ -1787,21 +1789,91 @@ def web_search(
 
     check_search_rate_limit(user["uid"])
 
-    if not SEARCH_ENABLED:
+    sources = []
+    provider = None
 
+    if SEARCH_ENABLED:
+        sources = loca_tavily_search(topic)
+
+        if sources:
+            provider = "Tavily"
+
+    if not sources:
+        sources = educational_search(topic)
+
+        if sources:
+            provider = "Wikipedia"
+
+    trusted_domains = (
+        "wikipedia.org",
+        "britannica.com",
+        "nasa.gov",
+        "noaa.gov",
+        "usgs.gov"
+    )
+
+    unique_sources = []
+    seen = set()
+
+    for source in sources:
+        try:
+            parsed = urlparse(source.get("url", ""))
+            host = parsed.hostname or ""
+
+            if parsed.scheme != "https":
+                continue
+
+            if not any(
+                host == domain
+                or host.endswith("." + domain)
+                for domain in trusted_domains
+            ):
+                continue
+
+            path = parsed.path.rstrip("/")
+
+            if path.endswith(".amp"):
+                path = path[:-4]
+
+            key = (host, path)
+
+            if key in seen:
+                continue
+
+            if not source.get("content"):
+                continue
+
+            seen.add(key)
+
+            unique_sources.append({
+                "title": source.get("title", host),
+                "url": source["url"],
+                "content": source["content"][:4000]
+            })
+
+        except (ValueError, TypeError):
+            continue
+
+    unique_sources = unique_sources[:3]
+
+    if not unique_sources:
         raise HTTPException(
             status_code=503,
-            detail="LOCA Search is currently being configured."
+            detail="No educational sources are available right now."
         )
 
-    # Live search remains unavailable until
-    # authorised backend access and result
-    # safety checks are ready.
+    return {
+        "success": True,
+        "topic": topic,
+        "provider": provider,
+        "search_provider": provider,
+        "search_requested": True,
+        "search_performed": True,
+        "search_available": SEARCH_ENABLED,
+        "source_count": len(unique_sources),
+        "sources": unique_sources
+    }
 
-    raise HTTPException(
-        status_code=503,
-        detail="The search connection is not ready yet."
-    )
 
 
 # =====================================
