@@ -918,7 +918,6 @@ def chat(
         if search_requested:
             # LOCA SEARCH V5 FINAL
 
-            import re
             from urllib.parse import urlparse
 
             topic = next(
