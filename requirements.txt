@@ -10,3 +10,4 @@ tzdata
 pypdf
 python-docx
 python-multipart
+tavily-python==0.8.5

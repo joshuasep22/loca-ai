@@ -222,7 +222,7 @@ IMAGE GENERATION:
 
 WEB SEARCH:
 - LOCA has a web search interface.
-- Live web search is currently being configured.
+- Educational live search is available when configured.
 - Never pretend to have searched the internet.
 - Never invent search results, citations or sources.
 - Clearly distinguish general knowledge from verified information.
@@ -581,7 +581,7 @@ def check_image_rate_limit(user_id):
 
 SEARCH_API_URL = "http://127.0.0.1:8081/search"
 
-SEARCH_ENABLED = False
+SEARCH_ENABLED = bool(__import__("os").getenv("TAVILY_API_KEY"))
 
 EDUCATIONAL_SEARCH_API = "https://en.wikipedia.org/w/api.php"
 
@@ -664,6 +664,75 @@ def check_search_rate_limit(user_id):
 # =====================================
 # AUTOMATIC WEB SEARCH DETECTION
 # =====================================
+
+def loca_tavily_search(topic):
+    import os
+    from tavily import TavilyClient
+    from urllib.parse import urlparse
+
+    query = APPROVED_SEARCH_TOPICS.get(topic.lower().strip())
+
+    if not query:
+        return []
+
+    key = os.getenv("TAVILY_API_KEY")
+
+    if not key:
+        return []
+
+    domains = [
+        "wikipedia.org",
+        "britannica.com",
+        "nasa.gov",
+        "noaa.gov",
+        "usgs.gov"
+    ]
+
+    try:
+        engine = TavilyClient(api_key=key)
+
+        result = engine.search(
+            query=query,
+            search_depth="basic",
+            max_results=3,
+            include_domains=domains
+        )
+
+        sources = []
+
+        for item in result.get("results", []):
+            url = item.get("url", "")
+            parsed = urlparse(url)
+            host = parsed.hostname or ""
+
+            if parsed.scheme != "https":
+                continue
+
+            if not any(
+                host == d or host.endswith("." + d)
+                for d in domains
+            ):
+                continue
+
+            content = item.get("content") or ""
+
+            if content:
+                sources.append({
+                    "title": item.get("title", "Source"),
+                    "url": url,
+                    "content": content[:4000]
+                })
+
+        return sources
+
+    except Exception as exc:
+        print(
+            "LOCA Search error:",
+            type(exc).__name__,
+            flush=True
+        )
+        return []
+
 
 def educational_search(topic):
     approved_pages = {
@@ -860,7 +929,17 @@ def chat(
                 None
             )
 
-            sources = educational_search(topic) if topic else []
+            sources = []
+
+            if topic:
+                check_search_rate_limit(user["uid"])
+
+                if SEARCH_ENABLED:
+                    sources = loca_tavily_search(topic)
+
+                if not sources:
+                    sources = educational_search(topic)
+
             sources = [s for s in sources if s["content"]]
 
             if sources:
@@ -1628,7 +1707,7 @@ def search_status(
 
         "engine": "LOCA Search",
 
-        "provider": "SearXNG",
+        "provider": "Tavily",
 
         "available": SEARCH_ENABLED,
 
