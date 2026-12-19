@@ -1455,11 +1455,40 @@ Keep answers appropriate for all ages.
 
     except Exception as error:
 
+        # LOCA BACKEND ERROR RECOVERY V1
+        provider_status = getattr(error, "status_code", None)
+
         print(
             "LOCA ERROR:",
             type(error).__name__,
+            "PROVIDER STATUS:",
+            provider_status,
             flush=True
         )
+
+        if provider_status == 429:
+            raise HTTPException(
+                status_code=503,
+                detail="LOCA is temporarily busy. Please try again shortly."
+            )
+
+        if provider_status in (401, 403):
+            raise HTTPException(
+                status_code=503,
+                detail="LOCA's AI provider is temporarily unavailable."
+            )
+
+        if provider_status == 404:
+            raise HTTPException(
+                status_code=503,
+                detail="The selected AI model is currently unavailable."
+            )
+
+        if provider_status in (500, 502, 503, 504):
+            raise HTTPException(
+                status_code=503,
+                detail="LOCA's AI provider is experiencing a temporary issue."
+            )
 
         raise HTTPException(
             status_code=500,
